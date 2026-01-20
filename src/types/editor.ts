@@ -78,6 +78,12 @@ export interface BackgroundRemoverSettings {
   mode: 'auto' | 'color' | 'edges';
 }
 
+// Text Remover Settings
+export interface TextRemoverSettings {
+  mode: 'brush' | 'rectangle';
+  brushSize: number;       // 5 to 100
+}
+
 // Brush Settings
 export interface BrushSettings {
   size: number;           // 1 to 500
@@ -218,6 +224,7 @@ export interface EditorState {
   cloneStampSettings: CloneStampSettings;
   watermarkRemoverSettings: WatermarkRemoverSettings;
   backgroundRemoverSettings: BackgroundRemoverSettings;
+  textRemoverSettings: TextRemoverSettings;
 
   // Adjustments
   adjustments: ImageAdjustments;
@@ -265,6 +272,7 @@ export interface EditorState {
   setBrushOpacity: (opacity: number) => void;
   setWatermarkRemoverSettings: (settings: Partial<WatermarkRemoverSettings>) => void;
   setBackgroundRemoverSettings: (settings: Partial<BackgroundRemoverSettings>) => void;
+  setTextRemoverSettings: (settings: Partial<TextRemoverSettings>) => void;
   setCropState: (crop: CropState | null) => void;
   applyCrop: (croppedDataUrl: string, newWidth: number, newHeight: number) => void;
   cancelCrop: () => void;

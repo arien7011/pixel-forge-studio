@@ -530,6 +530,71 @@ function BackgroundRemoverPanel() {
     );
 }
 
+function TextRemoverPanel() {
+    const { textRemoverSettings, setTextRemoverSettings } = useEditorStore();
+
+    return (
+        <>
+            <div className="sidebar-section">
+                <span className="sidebar-section-title">Text Remover</span>
+                <p style={{ fontSize: '12px', color: 'var(--text-tertiary)', marginBottom: '12px' }}>
+                    Remove unwanted text from your images.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
+                    <button
+                        className={`btn ${textRemoverSettings.mode === 'brush' ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => setTextRemoverSettings({ mode: 'brush' })}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M18 13.29C18 16.99 15.31 20 12 20c-3.31 0-6-3.01-6-6.71C6 9.59 8.69 6.58 12 6.58c3.31 0 6 3.01 6 6.71z" opacity="0.3" />
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" />
+                        </svg>
+                        Brush
+                    </button>
+                    <button
+                        className={`btn ${textRemoverSettings.mode === 'rectangle' ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => setTextRemoverSettings({ mode: 'rectangle' })}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                        </svg>
+                        Rectangle
+                    </button>
+                </div>
+            </div>
+
+            {textRemoverSettings.mode === 'brush' && (
+                <div className="sidebar-section">
+                    <span className="sidebar-section-title">Brush Settings</span>
+                    <SliderControl
+                        label="Size"
+                        value={textRemoverSettings.brushSize}
+                        min={5}
+                        max={100}
+                        onChange={(v) => setTextRemoverSettings({ brushSize: v })}
+                    />
+                </div>
+            )}
+
+            {textRemoverSettings.mode === 'rectangle' && (
+                <div className="sidebar-section">
+                    <div style={{
+                        padding: '12px',
+                        background: 'var(--bg-tertiary)',
+                        borderRadius: 'var(--radius-md)',
+                        fontSize: '13px',
+                        color: 'var(--text-secondary)'
+                    }}>
+                        Draw a rectangle over the text to automatically remove it.
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}
+
 export default function LeftSidebar() {
     const { activeTool, originalImage } = useEditorStore();
 
@@ -575,6 +640,8 @@ export default function LeftSidebar() {
                 return <WatermarkRemoverPanel />;
             case 'backgroundRemover':
                 return <BackgroundRemoverPanel />;
+            case 'text':
+                return <TextRemoverPanel />;
             case 'patch':
                 return (
                     <div className="sidebar-section">

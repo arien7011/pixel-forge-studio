@@ -14,6 +14,7 @@ import {
     ComparisonMode,
     WatermarkRemoverSettings,
     BackgroundRemoverSettings,
+    TextRemoverSettings,
 } from '@/types/editor';
 
 
@@ -44,6 +45,11 @@ const defaultBackgroundRemoverSettings: BackgroundRemoverSettings = {
     mode: 'auto',
 };
 
+const defaultTextRemoverSettings: TextRemoverSettings = {
+    mode: 'brush',
+    brushSize: 20,
+};
+
 const defaultExportSettings: ExportSettings = {
     format: 'jpeg',
     quality: 85,
@@ -70,6 +76,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     cloneStampSettings: defaultCloneStampSettings,
     watermarkRemoverSettings: defaultWatermarkRemoverSettings,
     backgroundRemoverSettings: defaultBackgroundRemoverSettings,
+    textRemoverSettings: defaultTextRemoverSettings,
 
     // Adjustments
     adjustments: { ...defaultAdjustments },
@@ -222,6 +229,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     setBackgroundRemoverSettings: (settings: Partial<BackgroundRemoverSettings>) => {
         set((state) => ({
             backgroundRemoverSettings: { ...state.backgroundRemoverSettings, ...settings },
+        }));
+    },
+
+    setTextRemoverSettings: (settings: Partial<TextRemoverSettings>) => {
+        set((state) => ({
+            textRemoverSettings: { ...state.textRemoverSettings, ...settings },
         }));
     },
 
@@ -420,6 +433,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             cloneStampSettings: defaultCloneStampSettings,
             watermarkRemoverSettings: defaultWatermarkRemoverSettings,
             backgroundRemoverSettings: defaultBackgroundRemoverSettings,
+            textRemoverSettings: defaultTextRemoverSettings,
             adjustments: { ...defaultAdjustments },
             cropState: null,
             isCropping: false,

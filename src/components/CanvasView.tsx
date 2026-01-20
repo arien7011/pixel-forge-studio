@@ -6,7 +6,8 @@ import { applyAllAdjustments } from '@/lib/imageFilters';
 import { applySpotHealing, interpolatePoints } from '@/lib/tools/spotHealingBrush';
 import { removeWatermark, pathToSelection } from '@/lib/tools/watermarkRemover';
 import { removeBackground } from '@/lib/tools/backgroundRemover';
-import { Point } from '@/types/editor';
+import { removeText } from '@/lib/tools/textRemover';
+import { Point, Rect } from '@/types/editor';
 
 export default function CanvasView() {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -33,6 +34,7 @@ export default function CanvasView() {
         imageHeight,
         watermarkRemoverSettings,
         backgroundRemoverSettings,
+        textRemoverSettings,
     } = useEditorStore();
 
     const [comparisonPosition, setComparisonPosition] = useState(50);
@@ -42,6 +44,9 @@ export default function CanvasView() {
     const [isDraggingCrop, setIsDraggingCrop] = useState(false);
     const [cropDragType, setCropDragType] = useState<string | null>(null);
     const [cropDragStart, setCropDragStart] = useState({ x: 0, y: 0 });
+    const [textSelectRect, setTextSelectRect] = useState<Rect | null>(null);
+    const [isSelectingText, setIsSelectingText] = useState(false);
+    const [textSelectionStart, setTextSelectionStart] = useState<Point | null>(null);
 
     // Calculate canvas dimensions based on container and image
     useEffect(() => {
@@ -184,9 +189,29 @@ export default function CanvasView() {
                     ctx.strokeRect(corner.x - handleSize / 2, corner.y - handleSize / 2, handleSize, handleSize);
                 });
             }
+
+            // Draw text selection overlay
+            if (activeTool === 'text' && textRemoverSettings.mode === 'rectangle' && textSelectRect) {
+                const scaleX = canvas.width / imageWidth;
+                const scaleY = canvas.height / imageHeight;
+
+                const rectX = textSelectRect.x * scaleX;
+                const rectY = textSelectRect.y * scaleY;
+                const rectW = textSelectRect.width * scaleX;
+                const rectH = textSelectRect.height * scaleY;
+
+                ctx.strokeStyle = '#ef4444'; // Red color suitable for removal
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.strokeRect(rectX, rectY, rectW, rectH);
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.2)';
+                ctx.fillRect(rectX, rectY, rectW, rectH);
+            }
         };
         img.src = currentImageData;
-    }, [currentImageData, adjustments, showComparison, comparisonMode, comparisonPosition, isCropping, cropState, canvasSize, imageWidth, imageHeight]);
+    }, [currentImageData, adjustments, showComparison, comparisonMode, comparisonPosition, isCropping, cropState, canvasSize, imageWidth, imageHeight, activeTool, textRemoverSettings, textSelectRect]);
 
     // Get canvas coordinates from mouse event
     const getCanvasCoords = useCallback((e: React.MouseEvent): Point => {
@@ -202,6 +227,17 @@ export default function CanvasView() {
             y: (e.clientY - rect.top) * scaleY,
         };
     }, []);
+
+    // Draw text selection overlay
+    useEffect(() => {
+        if (!textSelectRect || !canvasRef.current || !activeTool || activeTool !== 'text') return;
+
+        // We rely on the main render loop to handle the image, but we need to force updates
+        // The main useEffect already depends on textSelectRect, so it will redraw the image AND the overlay
+        // We don't need a separate effect that does nothing or tries to draw on top
+        // But let's keep this if we want to add specific animations or logic later
+        // For now, the drawing is handled in the main useEffect
+    }, [textSelectRect, activeTool]);
 
     // Handle crop apply
     useEffect(() => {
@@ -333,11 +369,17 @@ export default function CanvasView() {
             }
         }
 
-        if (activeTool === 'spotHealing' || activeTool === 'cloneStamp' || activeTool === 'watermarkRemover') {
+        if (activeTool === 'spotHealing' || activeTool === 'cloneStamp' || activeTool === 'watermarkRemover' || (activeTool === 'text' && textRemoverSettings.mode === 'brush')) {
             setIsDrawing(true);
             setDrawPoints([coords]);
         }
-    }, [showComparison, comparisonMode, isCropping, cropState, activeTool, getCanvasCoords, imageWidth, imageHeight]);
+
+        if (activeTool === 'text' && textRemoverSettings.mode === 'rectangle') {
+            setIsSelectingText(true);
+            setTextSelectionStart(coords);
+            setTextSelectRect({ x: coords.x, y: coords.y, width: 0, height: 0 });
+        }
+    }, [showComparison, comparisonMode, isCropping, cropState, activeTool, getCanvasCoords, imageWidth, imageHeight, textRemoverSettings]);
 
     const handleMouseMove = useCallback((e: React.MouseEvent) => {
         const coords = getCanvasCoords(e);
@@ -398,15 +440,58 @@ export default function CanvasView() {
             return;
         }
 
-        if (isDrawing && (activeTool === 'spotHealing' || activeTool === 'cloneStamp' || activeTool === 'watermarkRemover')) {
+        if (isDrawing && (activeTool === 'spotHealing' || activeTool === 'cloneStamp' || activeTool === 'watermarkRemover' || (activeTool === 'text' && textRemoverSettings.mode === 'brush'))) {
             setDrawPoints(prev => [...prev, coords]);
         }
-    }, [isDraggingComparison, isDraggingCrop, cropState, cropDragType, cropDragStart, isDrawing, activeTool, getCanvasCoords, imageWidth, imageHeight, setCropState]);
+
+        if (isSelectingText && textSelectionStart) {
+            const width = coords.x - textSelectionStart.x;
+            const height = coords.y - textSelectionStart.y;
+
+            // Normalize rect (handle negative width/height)
+            const x = width < 0 ? coords.x : textSelectionStart.x;
+            const y = height < 0 ? coords.y : textSelectionStart.y;
+            const w = Math.abs(width);
+            const h = Math.abs(height);
+
+            setTextSelectRect({ x, y, width: w, height: h });
+        }
+    }, [isDraggingComparison, isDraggingCrop, cropState, cropDragType, cropDragStart, isDrawing, activeTool, getCanvasCoords, imageWidth, imageHeight, setCropState, textRemoverSettings, isSelectingText, textSelectionStart]);
 
     const handleMouseUp = useCallback(() => {
         setIsDraggingComparison(false);
         setIsDraggingCrop(false);
         setCropDragType(null);
+
+        if (isSelectingText && textSelectRect) {
+            setIsSelectingText(false);
+            setTextSelectionStart(null);
+
+            // Apply text removal on local rect
+            const canvas = canvasRef.current;
+            if (!canvas || !currentImageData) {
+                setTextSelectRect(null);
+                return;
+            }
+
+            // Don't process if rect is too small
+            if (textSelectRect.width < 2 || textSelectRect.height < 2) {
+                setTextSelectRect(null);
+                return;
+            }
+
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const result = removeText(imageData, textSelectRect);
+                ctx.putImageData(result, 0, 0);
+
+                const newDataUrl = canvas.toDataURL('image/png');
+                updateCurrentImageData(newDataUrl);
+                saveSnapshot('Remove Text (Rect)');
+            }
+            setTextSelectRect(null);
+        }
 
         if (isDrawing && drawPoints.length > 0) {
             if (activeTool === 'spotHealing') {
@@ -481,6 +566,34 @@ export default function CanvasView() {
                 const newDataUrl = canvas.toDataURL('image/png');
                 updateCurrentImageData(newDataUrl);
                 saveSnapshot('Remove Watermark');
+            } else if (activeTool === 'text' && textRemoverSettings.mode === 'brush') {
+                const canvas = canvasRef.current;
+                if (!canvas || !currentImageData) {
+                    setIsDrawing(false);
+                    setDrawPoints([]);
+                    return;
+                }
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const selection = pathToSelection(drawPoints);
+
+                // Expand selection for brush
+                const padding = textRemoverSettings.brushSize / 2;
+                selection.x = Math.max(0, selection.x - padding);
+                selection.y = Math.max(0, selection.y - padding);
+                selection.width = Math.min(canvas.width - selection.x, selection.width + padding * 2);
+                selection.height = Math.min(canvas.height - selection.y, selection.height + padding * 2);
+
+                const result = removeText(imageData, selection, {
+                    brushSize: textRemoverSettings.brushSize
+                });
+
+                ctx.putImageData(result, 0, 0);
+                const newDataUrl = canvas.toDataURL('image/png');
+                updateCurrentImageData(newDataUrl);
+                saveSnapshot('Remove Text (Brush)');
             }
         }
 
@@ -507,6 +620,7 @@ export default function CanvasView() {
         if (showComparison && comparisonMode === 'slider') return 'ew-resize';
         if (isCropping) return 'crosshair';
         if (activeTool === 'spotHealing' || activeTool === 'cloneStamp' || activeTool === 'watermarkRemover') return 'crosshair';
+        if (activeTool === 'text') return 'crosshair';
         return 'default';
     };
 
@@ -555,12 +669,12 @@ export default function CanvasView() {
                     />
 
                     {/* Brush cursor overlay */}
-                    {(activeTool === 'spotHealing' || activeTool === 'cloneStamp' || activeTool === 'watermarkRemover') && (
+                    {(activeTool === 'spotHealing' || activeTool === 'cloneStamp' || activeTool === 'watermarkRemover' || (activeTool === 'text' && textRemoverSettings.mode === 'brush')) && (
                         <div
                             className="brush-cursor"
                             style={{
-                                width: brushSettings.size * (zoom / 100),
-                                height: brushSettings.size * (zoom / 100),
+                                width: (activeTool === 'text' ? textRemoverSettings.brushSize : brushSettings.size) * (zoom / 100),
+                                height: (activeTool === 'text' ? textRemoverSettings.brushSize : brushSettings.size) * (zoom / 100),
                                 pointerEvents: 'none',
                                 position: 'absolute',
                                 border: '2px solid rgba(99, 102, 241, 0.8)',
